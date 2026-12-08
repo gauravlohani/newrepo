@@ -8,6 +8,21 @@ import "dotenv/config";
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import { taxToolServer } from "./tax-calculator.js";
 
+// SDK Environment Helper (Required for Vocareum/containerized environments)
+function buildSdkEnv(): Record<string, string> {
+  const env: Record<string, string> = {};
+  const essentialVars = [
+    'PATH', 'HOME', 'USER', 'SHELL', 'TERM', 'NODE_ENV',
+    'ANTHROPIC_API_KEY', 'ANTHROPIC_MODEL', 'ANTHROPIC_BASE_URL',
+    'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_REGION',
+    'GITHUB_TOKEN', 'GITHUB_PERSONAL_ACCESS_TOKEN',
+  ];
+  for (const key of essentialVars) {
+    if (process.env[key]) env[key] = process.env[key]!;
+  }
+  return env;
+}
+
 const model = process.env.ANTHROPIC_MODEL;
 
 if (!model) {
@@ -40,7 +55,8 @@ async function testSingleTool() {
         "financial-tools": taxToolServer,
       },
       model,
-      allowedTools: ["mcp__financial-tools__calculate_tax"]
+      allowedTools: ["mcp__financial-tools__calculate_tax"],
+      env: buildSdkEnv(),  // Required for Vocareum/containerized environments
     },
   })) {
     if (message.type === 'assistant') {
@@ -93,7 +109,8 @@ async function testMultipleTools() {
       allowedTools: [
         "mcp__financial-tools__calculate_tax",
         "mcp__financial-tools__calculate_tip"
-      ]
+      ],
+      env: buildSdkEnv(),  // Required for Vocareum/containerized environments
     },
   })) {
     if (message.type === 'assistant') {
@@ -144,7 +161,8 @@ async function testExternalAPI() {
       // Allow only the weather tool to demonstrate external API integration
       allowedTools: [
         "mcp__financial-tools__get_weather"
-      ]
+      ],
+      env: buildSdkEnv(),  // Required for Vocareum/containerized environments
     },
   })) {
     if (message.type === 'assistant') {

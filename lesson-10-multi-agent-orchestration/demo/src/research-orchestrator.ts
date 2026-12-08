@@ -15,6 +15,23 @@ import "dotenv/config";
 import { query, AgentDefinition } from "@anthropic-ai/claude-agent-sdk";
 
 // -----------------------------------------------------------------------------
+// SDK Environment Helper (Required for Vocareum/containerized environments)
+// -----------------------------------------------------------------------------
+function buildSdkEnv(): Record<string, string> {
+  const env: Record<string, string> = {};
+  const essentialVars = [
+    'PATH', 'HOME', 'USER', 'SHELL', 'TERM', 'NODE_ENV',
+    'ANTHROPIC_API_KEY', 'ANTHROPIC_MODEL', 'ANTHROPIC_BASE_URL',
+    'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_REGION',
+    'GITHUB_TOKEN', 'GITHUB_PERSONAL_ACCESS_TOKEN',
+  ];
+  for (const key of essentialVars) {
+    if (process.env[key]) env[key] = process.env[key]!;
+  }
+  return env;
+}
+
+// -----------------------------------------------------------------------------
 // Exported Types
 // -----------------------------------------------------------------------------
 
@@ -151,6 +168,7 @@ export async function conductResearch(topic: string): Promise<ResearchResult> {
       agents: subagents,
       model: process.env.ANTHROPIC_MODEL,
       maxTurns: 10,
+      env: buildSdkEnv(),  // Required for Vocareum/containerized environments
     },
   })) {
     // as any here is explicit, the SDK typing system does not yet know about parent_tool_use_id
@@ -218,6 +236,7 @@ After all research completes, provide a combined summary of findings.`;
       agents: subagents,
       model: process.env.ANTHROPIC_MODEL,
       maxTurns: 20,
+      env: buildSdkEnv(),  // Required for Vocareum/containerized environments
     },
   })) {
     if (message.type === "assistant") {

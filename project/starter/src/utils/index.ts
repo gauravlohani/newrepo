@@ -8,6 +8,7 @@
 
 export { logger } from './logger.js';
 export { ReportGenerator } from './report-generator.js';
+export { buildSdkEnv, getFullSdkEnv } from './sdk-env.js';
 
 // TODO: Uncomment these exports after completing the implementations
 // export { RateLimiter, globalRateLimiter, withRateLimit } from './rate-limiter.js';

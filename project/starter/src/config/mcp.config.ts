@@ -16,27 +16,27 @@ export const mcpServersConfig = {
    * GitHub MCP Server
    * Provides tools for GitHub API operations
    *
-   * TODO: Configure with:
-   * - type: 'stdio' as const
-   * - command: 'npx'
-   * - args: ['-y', '@modelcontextprotocol/server-github']
-   * - env: { GITHUB_PERSONAL_ACCESS_TOKEN: process.env.GITHUB_TOKEN || '' }
-   *
-   * Note: GITHUB_TOKEN is optional (recommended for private repos and higher rate limits).
-   * The GitHub MCP server expects GITHUB_PERSONAL_ACCESS_TOKEN as the env var name.
-   * We map our GITHUB_TOKEN from .env to this expected name.
+   * Uses pre-installed binary at /usr/local/bin/mcp-server-github
+   * (installed as root to /usr/local/lib/node_modules for all students)
    */
-  github: { },
+  github: {
+    type: 'stdio' as const,
+    command: '/usr/local/bin/mcp-server-github',
+    args: [],
+    env: { GITHUB_PERSONAL_ACCESS_TOKEN: process.env.GITHUB_TOKEN || '' }
+  },
 
   /**
    * ESLint MCP Server
    * Provides tools for linting and code quality analysis
    *
-   * TODO: Configure with:
-   * - type: 'stdio' as const
-   * - command: 'npx'
-   * - args: ['-y', '@eslint/mcp@latest']
-   * - env: {}
+   * Uses pre-installed binary at /usr/local/bin/mcp
+   * (installed as root to /usr/local/lib/node_modules for all students)
    */
-  eslint: { }
+  eslint: {
+    type: 'stdio' as const,
+    command: '/usr/local/bin/mcp',
+    args: [],
+    env: {}
+  }
 };

@@ -162,6 +162,29 @@ npm test -- orchestrator.test.ts
 npm test -- --watch
 ```
 
+## Vocareum Environment: SDK Configuration
+
+When running in the Vocareum workspace (a containerized environment), you **must** pass the `env` option to `query()` calls to ensure the spawned processes can find Node.js. Use the provided helper:
+
+```typescript
+import { query } from "@anthropic-ai/claude-agent-sdk";
+import { buildSdkEnv } from "./utils/sdk-env.js";
+
+for await (const message of query({
+  prompt: generateMessages(userPrompt),
+  options: {
+    model: process.env.ANTHROPIC_MODEL,
+    allowedTools: ["Task"],
+    agents: subagents,
+    env: buildSdkEnv(),  // Required in Vocareum
+  },
+})) {
+  // handle messages
+}
+```
+
+**Why is this needed?** The Claude Agent SDK spawns child processes that need access to the `PATH` environment variable. In containerized environments, this isn't always inherited automatically, causing "spawn node ENOENT" errors.
+
 ## Key Technologies
 
 - **Claude Agent SDK** - Multi-agent orchestration framework

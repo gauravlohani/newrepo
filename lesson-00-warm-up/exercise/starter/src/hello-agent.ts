@@ -9,6 +9,21 @@
 import "dotenv/config";
 import { query } from "@anthropic-ai/claude-agent-sdk";
 
+// SDK Environment Helper (Required for Vocareum/containerized environments)
+function buildSdkEnv(): Record<string, string> {
+  const env: Record<string, string> = {};
+  const essentialVars = [
+    'PATH', 'HOME', 'USER', 'SHELL', 'TERM', 'NODE_ENV',
+    'ANTHROPIC_API_KEY', 'ANTHROPIC_MODEL', 'ANTHROPIC_BASE_URL',
+    'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_REGION',
+    'GITHUB_TOKEN', 'GITHUB_PERSONAL_ACCESS_TOKEN',
+  ];
+  for (const key of essentialVars) {
+    if (process.env[key]) env[key] = process.env[key]!;
+  }
+  return env;
+}
+
 const model = process.env.ANTHROPIC_MODEL || "claude-sonnet-4-5-20250929";
 
 if (!model) {
@@ -30,6 +45,7 @@ async function main() {
     options: {
       model,
       allowedTools: ["Read"],
+      env: buildSdkEnv(),  // Required for Vocareum/containerized environments
     },
   });
 
