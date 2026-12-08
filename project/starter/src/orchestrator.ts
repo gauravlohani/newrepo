@@ -6,7 +6,8 @@ import { codeQualityAnalyzer, testCoverageAnalyzer, refactoringSuggester } from 
 import { buildOrchestratorPrompt } from './prompts/index.js';
 import { ReviewReportSchema } from './types/report-types.js';
 import type { ReviewReport } from './types/report-types.js';
-import { logger } from './utils/index.js';
+import { logger, RateLimiter } from './utils/index.js';
+import type { RateLimiterConfig } from './utils/rate-limiter.js';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -25,6 +26,13 @@ export interface OrchestratorOptions {
    * 50 is a safe ceiling for PRs up to ~15 files; raise for larger PRs.
    */
   maxTurns?: number;
+  /**
+   * Optional rate limiter config. A RateLimiter is always created; pass
+   * custom values here to override the conservative defaults (50 req/min,
+   * 100k tokens/min, 5 concurrent). Set maxConcurrent: 1 during testing
+   * to serialize reviews and avoid bursting the API.
+   */
+  rateLimits?: Partial<RateLimiterConfig>;
 }
 
 // ─── JSON Schema conversion ───────────────────────────────────────────────────
@@ -71,10 +79,9 @@ async function* buildMessages(prompt: string) {
 export class CodeReviewOrchestrator {
   private readonly model: string;
   private readonly maxTurns: number;
+  private readonly rateLimiter: RateLimiter;
 
   constructor(options: OrchestratorOptions = {}) {
-    // Model must be supplied either through options or the environment.
-    // We defer the env lookup to construction time so tests can override it.
     const resolvedModel = options.model ?? process.env.ANTHROPIC_MODEL;
     if (!resolvedModel) {
       throw new Error(
@@ -82,8 +89,9 @@ export class CodeReviewOrchestrator {
         'or pass model in OrchestratorOptions.'
       );
     }
-    this.model    = resolvedModel;
-    this.maxTurns = options.maxTurns ?? 50;
+    this.model       = resolvedModel;
+    this.maxTurns    = options.maxTurns ?? 50;
+    this.rateLimiter = new RateLimiter(options.rateLimits ?? {});
   }
 
   /**
@@ -103,6 +111,24 @@ export class CodeReviewOrchestrator {
 
     logger.info('Starting PR review', { owner, repo, prNumber });
 
+    // Acquire a rate-limit slot before launching the SDK call.
+    // A PR review is a large, long-running operation — estimate 20k tokens
+    // so the limiter accounts for it properly against the token-per-minute cap.
+    await this.rateLimiter.acquire(20_000);
+
+    try {
+      return await this._runReview(owner, repo, prNumber, startTime);
+    } finally {
+      this.rateLimiter.release();
+    }
+  }
+
+  private async _runReview(
+    owner: string,
+    repo: string,
+    prNumber: number,
+    startTime: number
+  ): Promise<ReviewReport> {
     const prompt = buildOrchestratorPrompt(owner, repo, prNumber);
 
     for await (const message of query({
