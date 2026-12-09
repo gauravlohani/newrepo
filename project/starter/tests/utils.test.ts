@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 import {
   ReviewError,
@@ -95,6 +95,10 @@ describe('withRetry', () => {
     vi.useFakeTimers();
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('returns the result immediately when the function succeeds on the first attempt', async () => {
     const fn = vi.fn().mockResolvedValue('ok');
     const result = await withRetry(fn, 3, 0);
@@ -108,7 +112,6 @@ describe('withRetry', () => {
       .mockResolvedValue('success');
 
     const promise = withRetry(fn, 3, 0);
-    // Let timers advance so the retry delay resolves
     await vi.runAllTimersAsync();
     const result = await promise;
 
@@ -120,20 +123,24 @@ describe('withRetry', () => {
     const fn = vi.fn().mockRejectedValue(new Error('always fails'));
 
     const promise = withRetry(fn, 3, 0);
-    await vi.runAllTimersAsync();
-
-    await expect(promise).rejects.toMatchObject({
+    // Attach assertion BEFORE advancing timers to avoid unhandled rejection
+    const assertion = expect(promise).rejects.toMatchObject({
       code: ErrorCodes.RETRY_EXHAUSTED,
     });
+    await vi.runAllTimersAsync();
+    await assertion;
+
     expect(fn).toHaveBeenCalledTimes(3);
   });
 
   it('uses maxRetries = 1 to try exactly once', async () => {
     const fn = vi.fn().mockRejectedValue(new Error('fail'));
     const promise = withRetry(fn, 1, 0);
+    // Attach assertion BEFORE advancing timers to avoid unhandled rejection
+    const assertion = expect(promise).rejects.toBeInstanceOf(ReviewError);
     await vi.runAllTimersAsync();
+    await assertion;
 
-    await expect(promise).rejects.toBeInstanceOf(ReviewError);
     expect(fn).toHaveBeenCalledTimes(1);
   });
 });
@@ -145,6 +152,10 @@ describe('withTimeout', () => {
     vi.useFakeTimers();
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('resolves with the function result when it finishes in time', async () => {
     const fn = () => Promise.resolve('fast');
     await expect(withTimeout(fn, 1000)).resolves.toBe('fast');
@@ -153,24 +164,24 @@ describe('withTimeout', () => {
   it('rejects with ReviewError AGENT_TIMEOUT when the function is too slow', async () => {
     const fn = () => new Promise<never>(() => {/* never resolves */});
     const promise = withTimeout(fn, 500, 'took too long');
-
-    await vi.advanceTimersByTimeAsync(600);
-
-    await expect(promise).rejects.toMatchObject({
+    // Attach assertion BEFORE advancing timers to avoid unhandled rejection
+    const assertion = expect(promise).rejects.toMatchObject({
       code: ErrorCodes.AGENT_TIMEOUT,
       message: 'took too long',
     });
+    await vi.advanceTimersByTimeAsync(600);
+    await assertion;
   });
 
   it('uses the default error message when none is provided', async () => {
     const fn = () => new Promise<never>(() => {});
     const promise = withTimeout(fn, 100);
-
-    await vi.advanceTimersByTimeAsync(200);
-
-    await expect(promise).rejects.toMatchObject({
+    // Attach assertion BEFORE advancing timers to avoid unhandled rejection
+    const assertion = expect(promise).rejects.toMatchObject({
       message: 'Operation timed out',
     });
+    await vi.advanceTimersByTimeAsync(200);
+    await assertion;
   });
 });
 
@@ -199,19 +210,18 @@ describe('RateLimiter', () => {
 
     it('returns false when activeRequests equals maxConcurrent', async () => {
       const limiter = new RateLimiter({ maxConcurrent: 1, maxRequestsPerMinute: 50 });
-      // Fill the one concurrent slot without awaiting (slot stays taken)
-      limiter.acquire(100); // intentionally not awaited
+      // await acquire so activeRequests is incremented before checking canProceed
+      await limiter.acquire(100);
       expect(limiter.canProceed(100)).toBe(false);
+      limiter.release();
     });
   });
 
   describe('acquire and release', () => {
     it('increments and decrements activeRequests correctly', async () => {
       const limiter = new RateLimiter({ maxConcurrent: 5 });
-
       await limiter.acquire(100);
       expect(limiter.getStatus().activeRequests).toBe(1);
-
       limiter.release();
       expect(limiter.getStatus().activeRequests).toBe(0);
     });
@@ -227,14 +237,14 @@ describe('RateLimiter', () => {
 
     it('release does not go below 0 for activeRequests', () => {
       const limiter = new RateLimiter();
-      limiter.release(); // release without prior acquire
+      limiter.release();
       expect(limiter.getStatus().activeRequests).toBe(0);
     });
 
     it('updates token count when release is called with actualTokens', async () => {
       const limiter = new RateLimiter();
       await limiter.acquire(1000);
-      limiter.release(200); // actual was 200, not the estimated 1000
+      limiter.release(200);
       const status = limiter.getStatus();
       expect(status.tokensInWindow).toBe(200);
     });

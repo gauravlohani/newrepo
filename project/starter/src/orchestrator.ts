@@ -1,4 +1,4 @@
-import { query } from '@anthropic-ai/claude-agent-sdk';
+import { query as sdkQuery } from '@anthropic-ai/claude-agent-sdk';
 import type { AgentDefinition } from '@anthropic-ai/claude-agent-sdk';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import { mcpServersConfig } from './config/mcp.config.js';
@@ -10,6 +10,11 @@ import { logger, RateLimiter } from './utils/index.js';
 import type { RateLimiterConfig } from './utils/rate-limiter.js';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
+
+// Narrow type for the query function so we can inject a mock in tests without
+// needing to intercept the ESM module via vi.mock().
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type QueryFn = (...args: any[]) => AsyncIterable<any>;
 
 /**
  * Orchestrator configuration options
@@ -33,6 +38,12 @@ export interface OrchestratorOptions {
    * to serialize reviews and avoid bursting the API.
    */
   rateLimits?: Partial<RateLimiterConfig>;
+  /**
+   * Override the SDK query function. Used in tests to inject a mock without
+   * needing to intercept the ESM module via vi.mock().
+   * Defaults to the real `query` from @anthropic-ai/claude-agent-sdk.
+   */
+  queryFn?: QueryFn;
 }
 
 // ─── JSON Schema conversion ───────────────────────────────────────────────────
@@ -80,6 +91,7 @@ export class CodeReviewOrchestrator {
   private readonly model: string;
   private readonly maxTurns: number;
   private readonly rateLimiter: RateLimiter;
+  private readonly queryFn: QueryFn;
 
   constructor(options: OrchestratorOptions = {}) {
     const resolvedModel = options.model ?? process.env.ANTHROPIC_MODEL;
@@ -92,6 +104,7 @@ export class CodeReviewOrchestrator {
     this.model       = resolvedModel;
     this.maxTurns    = options.maxTurns ?? 50;
     this.rateLimiter = new RateLimiter(options.rateLimits ?? {});
+    this.queryFn     = options.queryFn ?? sdkQuery;
   }
 
   /**
@@ -131,7 +144,7 @@ export class CodeReviewOrchestrator {
   ): Promise<ReviewReport> {
     const prompt = buildOrchestratorPrompt(owner, repo, prNumber);
 
-    for await (const message of query({
+    for await (const message of this.queryFn({
       prompt: buildMessages(prompt),
       options: {
         // ── Model ─────────────────────────────────────────────────────────
