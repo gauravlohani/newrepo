@@ -24,6 +24,7 @@ import { AgentDefinition } from '@anthropic-ai/claude-agent-sdk';
  *   - Read – read source and test file contents
  *   - Glob – discover test files that correspond to a given source file
  *   - Grep – find exported functions, classes, branches, and conditional logic
+ *   - Skill – invoke reusable Claude Skills for specialized analysis
  */
 export const testCoverageAnalyzer: AgentDefinition = {
   description:
@@ -104,5 +105,5 @@ Return your result as valid JSON conforming to this structure:
 }`,
 
   model: 'inherit',
-  tools: ['Read', 'Glob', 'Grep'],
+  tools: ['Read', 'Glob', 'Grep', 'Skill'],
 };

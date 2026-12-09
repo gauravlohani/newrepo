@@ -17,8 +17,14 @@ if (!owner || !repo || !prStr) {
   process.exit(1);
 }
 
-const prNumber = parseInt(prStr, 10);
-if (!Number.isInteger(prNumber) || prNumber <= 0) {
+// Reject anything that is not a string of plain digits (no sign, no decimal,
+// no trailing non-digit characters such as "12abc" or "2.5").
+if (!/^\d+$/.test(prStr)) {
+  console.error(`Invalid PR number: "${prStr}". Must be a positive integer.`);
+  process.exit(1);
+}
+const prNumber = Number(prStr);
+if (!Number.isSafeInteger(prNumber) || prNumber <= 0) {
   console.error(`Invalid PR number: "${prStr}". Must be a positive integer.`);
   process.exit(1);
 }

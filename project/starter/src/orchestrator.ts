@@ -141,9 +141,10 @@ export class CodeReviewOrchestrator {
         model: this.model,
 
         // ── Tools ─────────────────────────────────────────────────────────
-        // Task  → spawn subagents (required for multi-agent orchestration)
+        // Task           → spawn subagents (required for multi-agent orchestration)
         // mcp__github__* → all GitHub MCP tools (PR data, file lists)
-        allowedTools: ['Task', 'mcp__github__*'],
+        // mcp__eslint__* → all ESLint MCP tools (linting and code quality)
+        allowedTools: ['Task', 'mcp__github__*', 'mcp__eslint__*'],
 
         // ── Subagents ─────────────────────────────────────────────────────
         // Registered under the names the prompt uses in its Task calls.
@@ -151,6 +152,7 @@ export class CodeReviewOrchestrator {
 
         // ── MCP servers ───────────────────────────────────────────────────
         // GitHub MCP server for pull_request_read tool.
+        // ESLint MCP server for linting and code quality tools.
         // Config comes from src/config/mcp.config.ts so credentials are
         // never hard-coded here.
         mcpServers: mcpServersConfig,

@@ -26,6 +26,7 @@ import { AgentDefinition } from '@anthropic-ai/claude-agent-sdk';
  *   - Read – load full file contents
  *   - Glob – discover related files (sibling modules, index re-exports) for context
  *   - Grep – locate long functions, repeated patterns, legacy syntax, and naming issues
+ *   - Skill – invoke reusable Claude Skills for specialized analysis
  */
 export const refactoringSuggester: AgentDefinition = {
   description:
@@ -119,5 +120,5 @@ Return your result as valid JSON conforming to this structure:
 }`,
 
   model: 'inherit',
-  tools: ['Read', 'Glob', 'Grep'],
+  tools: ['Read', 'Glob', 'Grep', 'Skill'],
 };
